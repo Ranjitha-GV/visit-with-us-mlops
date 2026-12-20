@@ -1627,23 +1627,13 @@ def render_application_header():
     """
 
     st.markdown(
-
-        f"""
-        <div class="app-header">
-
-            <h1>{APP_ICON} {APP_TITLE}</h1>
-
-            <h3>{APP_SUBTITLE}</h3>
-
-            <p>
-                Wellness Tourism Package |
-                Intelligent Customer Targeting |
-                Machine Learning Powered
-            </p>
-
-        </div>
-        """,
-
+        f'<div class="app-header">'
+        f'<h1>{APP_ICON} {APP_TITLE}</h1>'
+        f'<h3>{APP_SUBTITLE}</h3>'
+        '<p>Wellness Tourism Package | '
+        'Intelligent Customer Targeting | '
+        'Machine Learning Powered</p>'
+        '</div>',
         unsafe_allow_html=True
     )
 
