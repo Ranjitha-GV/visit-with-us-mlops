@@ -1,0 +1,10 @@
+{
+    "python": "3.13.18",
+    "scikit-learn": "1.6.1",
+    "pandas": "2.2.3",
+    "numpy": "2.4.6",
+    "scipy": "1.16.3",
+    "joblib": "1.6.0",
+    "mlflow": "3.18.2",
+    "xgboost": "3.4.1"
+}
