@@ -1,0 +1,184 @@
+name: Visit with Us MLOps Pipeline
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'data/**'
+      - 'src/**'
+      - 'requirements-training.txt'
+      - '.github/workflows/mlops_pipeline.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: visit-with-us-mlops
+  cancel-in-progress: false
+
+jobs:
+
+  data-registration:
+
+    name: Data Registration
+    runs-on: ubuntu-latest
+
+    steps:
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-training.txt
+
+      - name: Register dataset
+        run: python src/data_registration.py
+
+      - name: Upload registered dataset
+        uses: actions/upload-artifact@v4
+        with:
+          name: registered-data
+          path: registered_data/
+          if-no-files-found: error
+          retention-days: 1
+
+
+  data-preparation:
+
+    name: Data Preparation
+    needs: data-registration
+    runs-on: ubuntu-latest
+
+    steps:
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-training.txt
+
+      - name: Download registered dataset
+        uses: actions/download-artifact@v4
+        with:
+          name: registered-data
+          path: registered_data/
+
+      - name: Prepare dataset
+        run: python src/data_preparation.py
+
+      - name: Upload processed datasets
+        uses: actions/upload-artifact@v4
+        with:
+          name: processed-data
+          path: processed_data/
+          if-no-files-found: error
+          retention-days: 1
+
+
+  model-training:
+
+    name: Model Training and Evaluation
+    needs: data-preparation
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    steps:
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-training.txt
+
+      - name: Download processed datasets
+        uses: actions/download-artifact@v4
+        with:
+          name: processed-data
+          path: processed_data/
+
+      - name: Train and evaluate models
+        run: python src/model_training.py
+
+      - name: Upload trained model artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: trained-model
+          path: |
+            models/best_model.joblib
+            models/model_metadata.json
+            models/model_versions.json
+          if-no-files-found: error
+
+      - name: Upload experiment summary
+        uses: actions/upload-artifact@v4
+        with:
+          name: experiment-results
+          path: |
+            experiments/training_workflow_summary.json
+            experiments/model_comparison/
+            experiments/feature_importance/
+            experiments/final_evaluation/test_metrics.json
+            experiments/final_evaluation/business_metrics.json
+            experiments/final_evaluation/classification_report.csv
+            experiments/final_evaluation/confusion_matrix.csv
+          if-no-files-found: error
+
+
+  model-deployment:
+
+    name: Commit Model for Deployment
+    needs: model-training
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+
+    steps:
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Download validated model
+        uses: actions/download-artifact@v4
+        with:
+          name: trained-model
+          path: models/
+
+      - name: Commit updated model artifacts
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add models/best_model.joblib
+          git add models/model_metadata.json
+          git add models/model_versions.json
+
+          if git diff --cached --quiet; then
+            echo "No model changes detected."
+          else
+            git commit -m "Update validated model artifacts [skip ci]"
+            git push origin main
+          fi
